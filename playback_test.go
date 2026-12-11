@@ -16,6 +16,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -430,7 +431,7 @@ func TestModelPlaybackLoadsTheRecordAndChecksItsPolicyOnEveryRequest(t *testing.
 	inventory := must(ffmpeg.NewDiskInventory(location("media", "master.m3u8"), must(must(ffmpeg.OpenPresentation(filepath.Join(dir, "master.m3u8"))).Inventory())))
 	var reads, checks atomic.Int64
 	record := lesson{visible: true, inventory: inventory, checks: &checks}
-	bind := func(r *web.Request, parameter string) (lesson, error) {
+	bind := func(r model.Request, parameter string) (lesson, error) {
 		reads.Add(1)
 		if r.PathValue(parameter) != "geometry" {
 			return lesson{}, web.Errorf(404, "Not Found")

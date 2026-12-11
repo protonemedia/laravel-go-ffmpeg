@@ -20,6 +20,7 @@ import (
 	json "encoding/json/v2"
 
 	"go.laravel.com/config"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/storage"
 	"go.laravel.com/urls"
@@ -69,7 +70,7 @@ func (s modelSource) Resolve(*web.Request) (*PlaybackInventory, error) {
 // ModelPlayback resolves the source from the route-bound model of parameter, which bind loads,
 // such as model.FromRoute[Lesson]. A missing record or unpublished inventory produces a 404,
 // and the model's policy runs before any playlist, segment or key is read.
-func ModelPlayback[M PlaybackModel](bind func(r *web.Request, parameter string) (M, error), parameter string) func(*web.Request) (PlaybackSource, error) {
+func ModelPlayback[M PlaybackModel](bind func(r model.Request, parameter string) (M, error), parameter string) func(*web.Request) (PlaybackSource, error) {
 	return func(r *web.Request) (PlaybackSource, error) {
 		found, err := bind(r, parameter)
 		if err != nil {
