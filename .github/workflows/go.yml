@@ -1,0 +1,184 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+    quality:
+        name: Quality and Style
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Go
+              uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+                  cache-dependency-path: '**/go.sum'
+
+            - name: Check formatting
+              run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+            # The root holds the published module. The docs module and the archive check are
+            # modules of their own.
+            - name: Check the module files
+              run: |
+                  for module in . examples/docs scripts/check-module-archive; do
+                      (cd "$module" && go mod tidy -diff && go mod verify)
+                  done
+
+            - name: Run go vet
+              run: |
+                  for module in . examples/docs scripts/check-module-archive; do
+                      (cd "$module" && go vet ./...)
+                  done
+
+            - name: Run staticcheck
+              run: |
+                  for module in . examples/docs scripts/check-module-archive; do
+                      (cd "$module" && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...)
+                  done
+
+            # Builds the module's zip as the module proxy does for a v* tag, from the files on disk.
+            - name: Check the module archive
+              run: go -C scripts/check-module-archive run .
+
+    ffmpeg:
+        name: Prepare FFmpeg 9.0.2
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Check for cached binaries
+              id: ffmpeg
+              uses: actions/cache@v6
+              with:
+                  path: &ffmpeg-bin ${{ runner.temp }}/ffmpeg-9.0.2/bin
+                  key: &ffmpeg-key ffmpeg-ubuntu-26.04-${{ runner.arch }}-${{ hashFiles('.github/scripts/install-ffmpeg') }}
+                  lookup-only: true
+
+            - name: Build FFmpeg and FFprobe
+              if: steps.ffmpeg.outputs.cache-hit != 'true'
+              run: .github/scripts/install-ffmpeg "$RUNNER_TEMP/ffmpeg-9.0.2"
+
+    tests:
+        name: Tests (${{ matrix.name }})
+        needs: ffmpeg
+        runs-on: ubuntu-26.04
+        timeout-minutes: 20
+        permissions:
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    # go.mod requires go.laravel.com v0.3.0, the oldest release the module accepts.
+                    - name: go.laravel.com v0.3.0
+                    - name: newest go.laravel.com
+                      upgrade: true
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Go
+              uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+                  cache-dependency-path: '**/go.sum'
+
+            - name: Restore FFmpeg and FFprobe
+              uses: actions/cache/restore@v6
+              with:
+                  path: *ffmpeg-bin
+                  key: *ffmpeg-key
+
+            - name: Set up FFmpeg 9.0.2
+              run: |
+                  .github/scripts/install-ffmpeg "$RUNNER_TEMP/ffmpeg-9.0.2"
+                  echo "$RUNNER_TEMP/ffmpeg-9.0.2/bin" >> "$GITHUB_PATH"
+
+            - name: Select the newest go.laravel.com
+              if: matrix.upgrade
+              run: |
+                  for module in . examples/docs; do
+                      (cd "$module" && go get go.laravel.com@latest && go mod tidy)
+                  done
+
+            - name: Test the module
+              run: go test -race ./...
+
+            - name: Compile the examples in the docs
+              working-directory: examples/docs
+              run: go test ./...
+
+    vulnerabilities:
+        name: Vulnerability Check
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Go
+              uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+                  cache-dependency-path: '**/go.sum'
+
+            - name: Check the module
+              run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+    docs:
+        name: Docs
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - uses: pnpm/action-setup@v6
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: pnpm
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Build docs
+              run: pnpm docs:build
