@@ -29,6 +29,8 @@ jobs:
               uses: actions/setup-go@v7
               with:
                   go-version-file: go.mod
+                  # The runner's cached Go can miss the newest patch release and its security fixes.
+                  check-latest: true
                   cache-dependency-path: '**/go.sum'
 
             - name: Check formatting
@@ -108,6 +110,8 @@ jobs:
               uses: actions/setup-go@v7
               with:
                   go-version-file: go.mod
+                  # The runner's cached Go can miss the newest patch release and its security fixes.
+                  check-latest: true
                   cache-dependency-path: '**/go.sum'
 
             - name: Restore FFmpeg and FFprobe
@@ -152,6 +156,8 @@ jobs:
               uses: actions/setup-go@v7
               with:
                   go-version-file: go.mod
+                  # The runner's cached Go can miss the newest patch release and its security fixes.
+                  check-latest: true
                   cache-dependency-path: '**/go.sum'
 
             - name: Check the module
