@@ -390,7 +390,6 @@ func serve(r *web.Request, resolve func(*web.Request) (PlaybackSource, error)) *
 		return inventory.disk.serve(r, l, resource, head, rangeHeader, ranged)
 	}
 	presentation := inventory.local
-	var rendered string
 	served, err := func() (*PlaybackResponse, error) {
 		if resource.Kind != ResourcePlaylist {
 			return presentation.Serve(resource.ID, rangeHeader, func(MediaResource) bool { return true }, nil)
@@ -402,7 +401,6 @@ func serve(r *web.Request, resolve func(*web.Request) (PlaybackSource, error)) *
 		if failure != nil {
 			return nil, errFailure{failure}
 		}
-		rendered = text
 		return &PlaybackResponse{Status: 200, ContentLength: uint64(len(text)), Body: io.NopCloser(strings.NewReader(text))}, nil
 	}()
 	if f, ok := errors.AsType[errFailure](err); ok {
@@ -411,10 +409,9 @@ func serve(r *web.Request, resolve func(*web.Request) (PlaybackSource, error)) *
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	_ = rendered
 	if served.Status == http.StatusRequestedRangeNotSatisfiable {
-		return web.NoContent().WithStatus(416).WithHeader("Content-Length", "0").WithHeader("Content-Range", served.ContentRange).
-			WithHeader("Content-Type", contentType(resource))
+		return bodyResponse("", true, contentType(resource)).WithStatus(416).WithHeader("Content-Length", "0").
+			WithHeader("Content-Range", served.ContentRange).WithHeader("Accept-Ranges", "bytes")
 	}
 	if resource.Kind == ResourceKey && served.ContentLength != 16 {
 		served.Body.Close()
@@ -535,13 +532,14 @@ func (files *diskFiles) serve(r *web.Request, l *links, resource MediaResource, 
 		}
 		return bodyResponse(string(data), false, mime)
 	}
+	// Check the object before streaming so a missing file is a 404 with the private headers.
+	size, err := disk.Size(r, location.Path)
+	if err != nil {
+		return storageFailure(err)
+	}
 	if head || ranged {
-		size, err := disk.Size(r, location.Path)
-		if err != nil {
-			return storageFailure(err)
-		}
 		length := uint64(size)
-		response := web.NoContent().WithStatus(http.StatusOK).WithHeader("Accept-Ranges", "bytes").WithHeader("Content-Type", mime)
+		response := bodyResponse("", true, mime).WithHeader("Accept-Ranges", "bytes")
 		if ranged {
 			start, end, ok := byteRange(rangeHeader, uint64(size))
 			if !ok {

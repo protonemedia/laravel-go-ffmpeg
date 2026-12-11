@@ -306,8 +306,12 @@ type StagedMedia struct {
 	path string
 }
 
-// Path returns the path of the downloaded copy in the private workspace.
+// Path returns the path of the downloaded copy in the private workspace. The copy lives until
+// Close, or until the staged media becomes unreachable, so keep it while the path is in use.
 func (m *StagedMedia) Path() string { return m.path }
+
+// Close removes the downloaded copy. The media and copies of it can't be used afterwards.
+func (m *StagedMedia) Close() error { return m.workspace.Close() }
 
 // Open downloads a standalone input through Laravel's storage and opens it. The returned
 // media keeps its downloaded copy alive.

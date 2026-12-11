@@ -3,11 +3,11 @@ package ffmpeg
 import (
 	"context"
 	"io"
-	"mime/multipart"
 	"os"
 	"path/filepath"
 
 	"go.laravel.com/queue"
+	"go.laravel.com/web"
 )
 
 // DiskSource is a named input whose encoder settings are chained before choosing a
@@ -152,9 +152,9 @@ func (s *MediaService) OpenSequence(ctx context.Context, pattern DiskPath, count
 	return media, nil
 }
 
-// OpenUpload copies an uploaded file into a private workspace, so the media stays usable after
-// the request ends.
-func (e *Engine) OpenUpload(upload *multipart.FileHeader) (*Media, error) {
+// OpenUpload copies a validated upload into a private workspace, so the media stays usable
+// after the request ends and Laravel removes the request's temporary files.
+func (e *Engine) OpenUpload(upload *web.Upload) (*Media, error) {
 	work, err := NewWorkspace(e)
 	if err != nil {
 		return nil, err
@@ -184,7 +184,7 @@ func (e *Engine) OpenUpload(upload *multipart.FileHeader) (*Media, error) {
 		return nil, err
 	}
 	media := prepared(e, work, path, "[upload]", nil)
-	media.origin = &origin{hashOf("upload", upload.Filename, upload.Size, path), "[upload]"}
+	media.origin = &origin{hashOf("upload", upload.Name, path), "[upload]"}
 	return media, nil
 }
 
