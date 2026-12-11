@@ -135,6 +135,24 @@ func TestScaleDownPreservesSmallerSourcesAndDisplayAspectRatio(t *testing.T) {
 	}
 }
 
+func TestFilterResourcePlaceholdersNeedBothBraces(t *testing.T) {
+	export := func(value string) ([]string, error) {
+		return ffmpeg.NewEngine().Open("lesson.mp4").Export().
+			Resource("look", "look.cube").
+			VideoFilter("lut3d=file=" + value).
+			Inspect()
+	}
+	args, err := export("{{look}}")
+	if err != nil || !slices.Contains(args, "lut3d=file=resource-0.cube") {
+		t.Fatalf("args = %q, err = %v", args, err)
+	}
+	for _, value := range []string{"look}}", "{{look"} {
+		if _, err := export(value); err == nil || err.Error() != "Invalid filter resource placeholder" {
+			t.Errorf("%s: err = %v", value, err)
+		}
+	}
+}
+
 func TestCapturesTheFinalFrameUntilTheEndOfItsDisplayInterval(t *testing.T) {
 	video, _ := fixture(t)
 	// The final frame of the 12 fps clip starts at 17/12 s and remains visible until 1.5 s.

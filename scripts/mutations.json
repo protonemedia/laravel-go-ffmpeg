@@ -14,5 +14,6 @@
     { "name": "dot segments are valid keys", "file": "laravel.go", "old": "if part == \"\" || part == \".\" || part == \"..\" || strings.HasPrefix(part, \".laravel-storage-\") {", "new": "if part == \"\" || strings.HasPrefix(part, \".laravel-storage-\") {" },
     { "name": "a URL is a valid key", "file": "laravel.go", "old": "bad := scheme || strings.Contains(path, `\\`)", "new": "bad := scheme && false || strings.Contains(path, `\\`)" },
     { "name": "a staged copy outlives Close", "file": "laravel.go", "old": "func (m *StagedMedia) Close() error { return m.workspace.Close() }", "new": "func (m *StagedMedia) Close() error { return nil }" },
-    { "name": "an upload keeps reading the request's copy", "file": "disk.go", "old": "media := prepared(e, work, path, \"[upload]\", nil)", "new": "media := prepared(e, work, upload.Path(), \"[upload]\", nil)" }
+    { "name": "an upload keeps reading the request's copy", "file": "disk.go", "old": "media := prepared(e, work, path, \"[upload]\", nil)", "new": "media := prepared(e, work, upload.Path(), \"[upload]\", nil)" },
+    { "name": "a placeholder without its opening braces is accepted", "file": "resources.go", "old": "if !opened || !closed {", "new": "if !opened && false || !closed {" }
 ]

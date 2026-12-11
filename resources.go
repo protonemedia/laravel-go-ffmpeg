@@ -258,8 +258,9 @@ func (r *resources) filter(expression string, output int) (string, error) {
 			out = append(out, part.text)
 			continue
 		}
-		ref, ok := strings.CutPrefix(value, "{{")
-		if ref, ok = strings.CutSuffix(ref, "}}"); !ok {
+		ref, opened := strings.CutPrefix(value, "{{")
+		ref, closed := strings.CutSuffix(ref, "}}")
+		if !opened || !closed {
 			return "", invalid
 		}
 		id := ref
