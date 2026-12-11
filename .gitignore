@@ -1,5 +1,0 @@
-node_modules/
-/docs/dist/
-/docs/.vitepress/dist/
-/docs/.vitepress/cache/
-/examples/docs/_extracted/
