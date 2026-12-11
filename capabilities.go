@@ -128,6 +128,7 @@ func inspectCapabilities(engine *Engine) (*Capabilities, error) {
 		err = errors.Join(err, probe.Close(), os.Remove(probe.Name()))
 	}
 	if err != nil {
+		//lint:ignore ST1005 the message matches Laravel Rust's
 		return nil, &Error{Kind: ErrIO, Err: errors.New("Cannot write to the temporary media root")}
 	}
 	c.TemporaryRoot = TemporaryRoot{Writable: true}
@@ -218,6 +219,7 @@ func binaryError(err error) error {
 		case ErrProcess:
 			return Invalid("Cannot inspect media binary capabilities")
 		case ErrIO:
+			//lint:ignore ST1005 the message matches Laravel Rust's
 			return &Error{Kind: ErrIO, Err: errors.New("Cannot inspect configured media binary")}
 		}
 	}

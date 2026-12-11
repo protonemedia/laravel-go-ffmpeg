@@ -172,10 +172,9 @@ func nonNil[T any](s []T) []T {
 // start with an ASCII letter and contain only letters, digits and _. The filters are
 // [LUT3DFilter], [BurnSubtitlesFilter] and [DrawTextFilter].
 type ResourceFilter struct {
-	kind  string
-	name  string
-	draw  *DrawText
-	valid bool
+	kind string
+	name string
+	draw *DrawText
 }
 
 // DrawText holds the settings of [DrawTextFilter].

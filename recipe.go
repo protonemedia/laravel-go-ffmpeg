@@ -308,9 +308,7 @@ func cloneSettings(s settings) settings {
 	}
 	copied.resources = append([]resource(nil), s.resources...)
 	copied.invalid, copied.configured = s.invalid, s.configured
-	for i, m := range s.maps {
-		copied.maps[i] = m
-	}
+	copy(copied.maps, s.maps)
 	return copied
 }
 
