@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+    - name: Security vulnerability
+      url: https://github.com/protonemedia/laravel-go-ffmpeg/security/policy
+      about: Report vulnerabilities privately, not in public issues.

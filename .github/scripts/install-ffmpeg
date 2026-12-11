@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Builds the FFmpeg/FFprobe pair the test suite runs against, with the same
+# configuration as protonemedia/laravel-ffmpeg. Usage: install-ffmpeg [prefix]
+version=9.0.2
+sha256=6e374ed621e48faa40639307dff48ba6fe574a509977956d2cce9669b7cc27e9
+prefix=${1:-/opt/ffmpeg-$version}
+
+elevate=()
+if ((EUID != 0)); then
+    elevate=(sudo)
+fi
+
+has_ffmpeg() {
+    local tool info
+    for tool in ffmpeg ffprobe; do
+        [[ -x "$prefix/bin/$tool" ]] || return 1
+        info=$("$prefix/bin/$tool" -version) || return 1
+        [[ $info == "$tool version $version "* ]] || return 1
+    done
+}
+
+packages=(fonts-dejavu-core)
+if ! has_ffmpeg; then
+    packages+=(
+        build-essential ca-certificates curl pkg-config nasm
+        libx264-dev libx265-dev libsvtav1enc-dev libaom-dev libdav1d-dev libvpx-dev
+        libmp3lame-dev libvorbis-dev libopus-dev libfreetype-dev libharfbuzz-dev libass-dev
+        libxml2-dev zlib1g-dev libgnutls28-dev
+    )
+fi
+
+missing=()
+for package in "${packages[@]}"; do
+    if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -qx 'install ok installed'; then
+        missing+=("$package")
+    fi
+done
+if ((${#missing[@]})); then
+    "${elevate[@]}" apt-get update
+    "${elevate[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+fi
+
+# Installing the system libraries can make a restored binary runnable.
+if has_ffmpeg; then
+    echo "FFmpeg/FFprobe $version ready at $prefix."
+    exit 0
+fi
+
+build_dir=$(mktemp -d)
+trap 'rm -rf "$build_dir"' EXIT
+curl --fail --location --compressed --retry 3 --connect-timeout 15 --max-time 300 \
+    "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$version.tar.gz" -o "$build_dir/source.tar.gz"
+echo "$sha256  $build_dir/source.tar.gz" | sha256sum --check
+tar -xzf "$build_dir/source.tar.gz" -C "$build_dir"
+cd "$build_dir/FFmpeg-n$version"
+./configure --prefix="$prefix" --disable-doc --disable-debug --disable-autodetect --disable-ffplay \
+    --enable-gpl --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libaom --enable-libdav1d \
+    --enable-libvpx --enable-libmp3lame --enable-libvorbis --enable-libopus --enable-libfreetype \
+    --enable-libharfbuzz --enable-libass --enable-libxml2 --enable-zlib --enable-gnutls
+make -j"$(nproc)"
+make DESTDIR="$build_dir/install" install
+"${elevate[@]}" mkdir -p "$prefix"
+"${elevate[@]}" cp -a "$build_dir/install$prefix/." "$prefix/"
+has_ffmpeg
+echo "Built FFmpeg/FFprobe $version at $prefix."

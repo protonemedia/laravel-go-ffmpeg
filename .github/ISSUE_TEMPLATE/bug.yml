@@ -1,0 +1,69 @@
+name: Bug report
+description: Report a reproducible problem with the module
+labels: [bug]
+body:
+    - type: textarea
+      id: what-happened
+      attributes:
+          label: What happened?
+          description: Describe what you expected to happen and what happened instead.
+      validations:
+          required: true
+
+    - type: textarea
+      id: reproduction
+      attributes:
+          label: How can we reproduce the bug?
+          description: Include a minimal Go example and, when relevant, a small media file.
+          render: go
+      validations:
+          required: true
+
+    - type: input
+      id: module-version
+      attributes:
+          label: Module version
+          description: The laravel-go-ffmpeg version or Git revision.
+      validations:
+          required: true
+
+    - type: input
+      id: laravel-go-version
+      attributes:
+          label: Laravel Go version
+          description: The output of `go list -m go.laravel.com`.
+      validations:
+          required: true
+
+    - type: textarea
+      id: go-version
+      attributes:
+          label: Go version
+          description: The output of `go version`.
+          render: text
+      validations:
+          required: true
+
+    - type: textarea
+      id: ffmpeg-version
+      attributes:
+          label: FFmpeg version
+          description: The first lines of `ffmpeg -version` and `ffprobe -version`.
+          render: text
+      validations:
+          required: true
+
+    - type: dropdown
+      id: operating-systems
+      attributes:
+          label: Operating systems
+          multiple: true
+          options:
+              - Linux
+              - macOS
+              - Windows
+
+    - type: textarea
+      id: notes
+      attributes:
+          label: Additional context
