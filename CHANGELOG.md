@@ -14,3 +14,4 @@
 - Add `From(ctx)` to export between Laravel disks with `FromDisk`, `FromDefault`, `OpenDisk` and `OpenDefault`, and to run or queue an `ExportPlan` or `CompositionPlan`. `MediaService.Result` reads a queued job's receipt.
 - Add `NewParallelHLS` to encode HLS variants as a Laravel batch and finalize a versioned master.
 - Add `PlaybackRoutes`, `ModelPlayback`, `StaticPlayback` and `PlaybackURL` to serve signed HLS playback from Laravel storage.
+- Accept a nil configure function in `MediaService.NormalizeLoudness`, `WaveformPeaks` and `Storyboard` to keep their defaults.

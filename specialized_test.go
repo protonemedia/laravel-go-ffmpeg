@@ -55,6 +55,17 @@ func TestSpecializedExportsReturnTheMeasurementsOfThePublishedRun(t *testing.T) 
 	if codec, _ := must2(probeDisk(t, ctx, output).Audio()).Codec(); codec != "pcm_s24le" {
 		t.Fatalf("codec = %s", codec)
 	}
+
+	// A nil configure keeps the defaults.
+	if _, err := service.WaveformPeaks(ctx, source, location("media", "data/default.json"), 256, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.NormalizeLoudness(ctx, source, location("media", "audio/default.mka"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Storyboard(ctx, source, location("media", "default/sheet-%d.jpg"), location("media", "default/cues.vtt"), 0.5, nil); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestStoryboardsPublishSheetsBeforeTheirCuesAndReportPartialTransfers(t *testing.T) {

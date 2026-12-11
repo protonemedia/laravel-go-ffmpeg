@@ -215,8 +215,9 @@ type DiskWaveformPeaksResult struct {
 }
 
 // NormalizeLoudness normalizes and publishes an audio track. The receipt and the measurements
-// come from one render.
+// come from one render. A nil configure keeps the default targets.
 func (s *MediaService) NormalizeLoudness(ctx context.Context, input, output DiskPath, configure func(*Loudness) *Loudness) (*DiskLoudnessResult, error) {
+	configure = orUnchanged(configure)
 	audio, err := compositionAudioOnly(output.Path)
 	if err != nil {
 		return nil, err
@@ -241,8 +242,10 @@ func (s *MediaService) NormalizeLoudness(ctx context.Context, input, output Disk
 		RequestedMode: local.RequestedMode, SampleRate: local.SampleRate}, nil
 }
 
-// WaveformPeaks publishes the waveform JSON and returns the same decoded peaks.
+// WaveformPeaks publishes the waveform JSON and returns the same decoded peaks. A nil configure
+// keeps the default settings.
 func (s *MediaService) WaveformPeaks(ctx context.Context, input, output DiskPath, samplesPerBucket uint64, configure func(*Peaks) *Peaks) (*DiskWaveformPeaksResult, error) {
+	configure = orUnchanged(configure)
 	if err := validateOperation(WaveformPeaksOperation{SamplesPerBucket: samplesPerBucket}, output); err != nil {
 		return nil, err
 	}
@@ -260,8 +263,10 @@ func (s *MediaService) WaveformPeaks(ctx context.Context, input, output DiskPath
 }
 
 // Storyboard publishes each numbered sheet on the disk of the VTT, then the VTT entry. Use a
-// fresh sheet prefix when replacing a storyboard that might still be playing.
+// fresh sheet prefix when replacing a storyboard that might still be playing. A nil configure
+// keeps the default 5 by 5 grid.
 func (s *MediaService) Storyboard(ctx context.Context, input, sheets, vtt DiskPath, every float64, configure func(*Storyboard) *Storyboard) (*DiskExportResult, error) {
+	configure = orUnchanged(configure)
 	if err := sheets.Validate(); err != nil {
 		return nil, err
 	}
@@ -276,6 +281,14 @@ func (s *MediaService) Storyboard(ctx context.Context, input, sheets, vtt DiskPa
 		return files, nil, err
 	})
 	return result, err
+}
+
+// orUnchanged returns configure, or a function that returns its argument when configure is nil.
+func orUnchanged[T any](configure func(T) T) func(T) T {
+	if configure == nil {
+		return func(v T) T { return v }
+	}
+	return configure
 }
 
 func equalFoldASCII(a, b string) bool {
