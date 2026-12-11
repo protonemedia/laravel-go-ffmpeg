@@ -97,7 +97,7 @@ func TestPackageReadsTheEnvironmentAndAppliesOverrides(t *testing.T) {
 }
 
 func TestDiskPathsRejectKeysOutsideTheDisk(t *testing.T) {
-	for _, key := range []string{"", "a//b", "../x.mp4", "a/./b", "https://example.com/x.mp4", `a\b`, "a/.laravel-storage-tmp/x", "a\nb"} {
+	for _, key := range []string{"", "a//b", "../x.mp4", "a/./b", "https://example.com/x.mp4", "s3:bucket.mp4", `a\b`, "a/.laravel-storage-tmp/x", "a\nb"} {
 		if _, err := ffmpeg.NewDiskPath("media", key); err == nil {
 			t.Errorf("%q was accepted", key)
 		}

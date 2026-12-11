@@ -338,7 +338,7 @@ func TestPlaybackFailsClosedWhenFilesChange(t *testing.T) {
 		variant := f.children(t, f.entry, 2)[1]
 		media := f.children(t, variant, 3)
 		must(0, os.Remove(filepath.Join(f.assets, "chunk.m4s")))
-		must(0, os.WriteFile(f.key, make([]byte, 17), 0o600))
+		must(0, os.WriteFile(f.key, make([]byte, 15), 0o600))
 		writeFiles(t, f.assets, map[string]string{"unlisted.ts": "unlisted contents", "variant.m3u8": "#EXTM3U\n#EXTINF:1,\nunlisted.ts\n"})
 		for _, link := range []string{media[2], media[0], variant} {
 			for _, response := range []*webtest.Response{f.viewer().Get(link), f.viewer().Head(link)} {
@@ -362,6 +362,26 @@ func TestNamedDiskPlaybackKeepsOnlyTheSelectedVariant(t *testing.T) {
 	}
 	f.client.Get("/keys/secret-v1").AssertNotFound()
 	f.client.Get("/media/releases/one/private/chunk.m4s").AssertNotFound()
+}
+
+func TestChildURLsUseTheRouteParameterWhenTheQueryRepeatsItsName(t *testing.T) {
+	f := newPlayback(t, namedDisk)
+	ctx := f.client.Context()
+	entry := must(urls.TemporarySignedURL(ctx, "/lessons/42/hls/index.m3u8", time.Minute, url.Values{"lesson": {"other"}, "grant": {grant}}))
+	variant := f.children(t, entry, 2)[1]
+	parsed := must(url.Parse(variant))
+	if !strings.HasPrefix(parsed.Path, "/lessons/42/hls/") || parsed.Query().Has("lesson") || query(variant, "grant") != grant {
+		t.Fatalf("variant = %s", variant)
+	}
+	f.viewer().Get(variant).AssertOK()
+
+	// A signed query that repeats a parameter never reaches the policy.
+	checks := f.access.checks.Load()
+	repeated := must(urls.TemporarySignedURL(ctx, "/lessons/42/hls/index.m3u8", time.Minute, url.Values{"grant": {grant, grant}}))
+	private(f.viewer().Get(repeated).AssertForbidden())
+	if f.access.checks.Load() != checks {
+		t.Fatal("a repeated parameter reached the policy")
+	}
 }
 
 func TestDiskInventoriesRejectLocationsOutsideThePresentation(t *testing.T) {

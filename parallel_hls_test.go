@@ -46,6 +46,7 @@ func workers(t *testing.T, root string) *laraveltest.Client {
 				cfg.Filesystems.Disks[name] = config.LocalDisk{Root: filepath.Join(root, name)}
 			}
 			cfg.Filesystems.Disks["media"] = config.LocalDisk{Root: filepath.Join(root, "media"), Mount: "/media", Public: true}
+			cfg.Filesystems.Disks["cdn"] = config.LocalDisk{Root: filepath.Join(root, "cdn"), Public: true}
 			cfg.Filesystems.Disks["public-alias"] = config.LocalDisk{Root: filepath.Join(root, "media/hidden")}
 		},
 	}, laraveltest.Queue("database"), laraveltest.Env(map[string]string{
@@ -190,7 +191,7 @@ func TestParallelHLSWorkersEncodeGroupsAndRedeliveryReusesCommittedInventories(t
 func TestParallelHLSKeysOnlyReachAPrivateDisk(t *testing.T) {
 	client, _ := parallelSetup(t)
 	ctx := client.Context()
-	for _, disk := range []string{"media", "public-alias"} {
+	for _, disk := range []string{"media", "public-alias", "cdn"} {
 		if _, err := twoGroups().Encrypt().KeyDisk(disk).Pending(ctx); err == nil {
 			t.Errorf("stored keys on %s", disk)
 		}

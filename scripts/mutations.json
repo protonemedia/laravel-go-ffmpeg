@@ -1,0 +1,18 @@
+[
+    { "name": "playback skips the signature", "file": "playback.go", "old": "if !r.HasValidSignature() {", "new": "if false {" },
+    { "name": "playback accepts excluded query parameters", "file": "playback.go", "old": "case slices.Contains(ignore, key):\n\t\t\treturn nil, false", "new": "case slices.Contains(ignore, key):" },
+    { "name": "playback accepts a repeated query parameter", "file": "playback.go", "old": "if len(values) != 1 {\n\t\t\t\treturn nil, false\n\t\t\t}\n\t\t\tl.params[key] = values[0]", "new": "l.params[key] = values[0]" },
+    { "name": "child URLs skip the query's route parameter, which the path value overwrites anyway (equivalent)", "file": "playback.go", "old": "\t\tcase routeParams[key]:\n", "new": "" },
+    { "name": "playback responses are cacheable", "file": "playback.go", "old": "WithHeader(\"Cache-Control\", playbackPrivate)", "new": "WithHeader(\"Cache-Control\", \"public\")" },
+    { "name": "a local key of any length is served", "file": "playback.go", "old": "if resource.Kind == ResourceKey && served.ContentLength != 16 {", "new": "if false {" },
+    { "name": "a disk key of any length is served", "file": "playback.go", "old": "if len(data) != 16 {", "new": "if false {" },
+    { "name": "a disk object is streamed without checking it exists", "file": "playback.go", "old": "\tsize, err := disk.Size(r, location.Path)\n\tif err != nil {\n\t\treturn storageFailure(err)\n\t}\n\tif head || ranged {", "new": "\tsize, _ := disk.Size(r, location.Path)\n\tif head || ranged {" },
+    { "name": "a suffix range of zero bytes is satisfiable", "file": "playlist.go", "old": "if err != nil || n == 0 {", "new": "if err != nil {" },
+    { "name": "a range past the end is clamped", "file": "playlist.go", "old": "end = min(size, last+1)", "new": "end = last + 1" },
+    { "name": "the resource parameter can be overridden", "file": "playback.go", "old": "if key == playbackResource || key == \"expires\"", "new": "if key == \"expires\"" },
+    { "name": "a public key disk is rejected, which the overlap with exposed disks also does (equivalent)", "file": "parallel_hls.go", "old": "\t\tif public(key) {\n\t\t\treturn invalid\n\t\t}\n", "new": "" },
+    { "name": "dot segments are valid keys", "file": "laravel.go", "old": "if part == \"\" || part == \".\" || part == \"..\" || strings.HasPrefix(part, \".laravel-storage-\") {", "new": "if part == \"\" || strings.HasPrefix(part, \".laravel-storage-\") {" },
+    { "name": "a URL is a valid key", "file": "laravel.go", "old": "bad := scheme || strings.Contains(path, `\\`)", "new": "bad := scheme && false || strings.Contains(path, `\\`)" },
+    { "name": "a staged copy outlives Close", "file": "laravel.go", "old": "func (m *StagedMedia) Close() error { return m.workspace.Close() }", "new": "func (m *StagedMedia) Close() error { return nil }" },
+    { "name": "an upload keeps reading the request's copy", "file": "disk.go", "old": "media := prepared(e, work, path, \"[upload]\", nil)", "new": "media := prepared(e, work, upload.Path(), \"[upload]\", nil)" }
+]
