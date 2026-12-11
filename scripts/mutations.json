@@ -16,5 +16,6 @@
     { "name": "a staged copy outlives Close", "file": "laravel.go", "old": "func (m *StagedMedia) Close() error { return m.workspace.Close() }", "new": "func (m *StagedMedia) Close() error { return nil }" },
     { "name": "an upload keeps reading the request's copy", "file": "disk.go", "old": "media := prepared(e, work, path, \"[upload]\", nil)", "new": "media := prepared(e, work, upload.Path(), \"[upload]\", nil)" },
     { "name": "a placeholder without its opening braces is accepted", "file": "resources.go", "old": "if !opened || !closed {", "new": "if !opened && false || !closed {" },
-    { "name": "a nil configure function is called", "file": "disk.go", "old": "\tif configure == nil {\n\t\treturn func(v T) T { return v }", "new": "\tif false {\n\t\treturn func(v T) T { return v }" }
+    { "name": "a nil configure function is called", "file": "disk.go", "old": "\tif configure == nil {\n\t\treturn func(v T) T { return v }", "new": "\tif false {\n\t\treturn func(v T) T { return v }" },
+    { "name": "a zero overlay side is a zero size", "file": "composition_plan.go", "old": "\t\tif n == 0 {\n\t\t\treturn nil", "new": "\t\tif false {\n\t\t\treturn nil" }
 ]

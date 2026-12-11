@@ -15,3 +15,4 @@
 - Add `NewParallelHLS` to encode HLS variants as a Laravel batch and finalize a versioned master.
 - Add `PlaybackRoutes`, `ModelPlayback`, `StaticPlayback` and `PlaybackURL` to serve signed HLS playback from Laravel storage.
 - Accept a nil configure function in `MediaService.NormalizeLoudness`, `WaveformPeaks` and `Storyboard` to keep their defaults.
+- Add `Overlay.ScaledTo` to scale a composition watermark, with `0` keeping the aspect ratio.

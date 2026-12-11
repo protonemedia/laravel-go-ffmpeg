@@ -388,7 +388,7 @@ type Overlay struct {
 	// Vertical is the vertical placement. Defaults to the bottom edge with no margin.
 	Vertical Edge `json:"vertical"`
 	// Size is the scaled size as [width, height] in pixels. A nil side keeps the aspect
-	// ratio, but at least one side must be set. Nil keeps the image size.
+	// ratio, but at least one side must be set. Nil keeps the image size. [Overlay.ScaledTo] sets it.
 	Size *[2]*int `json:"size"`
 	// Opacity runs from 0 (transparent) to 1 (opaque). Defaults to 1.
 	Opacity float64 `json:"opacity"`
@@ -400,6 +400,19 @@ type Overlay struct {
 // looping.
 func NewOverlay(image DiskPath) Overlay {
 	return Overlay{Image: image, Horizontal: Far(0), Vertical: Far(0), Opacity: 1}
+}
+
+// ScaledTo returns a copy of the overlay scaled to width by height pixels. A zero dimension
+// keeps the image's aspect ratio, as in [Watermark.Size], so at least one must be positive.
+func (o Overlay) ScaledTo(width, height int) Overlay {
+	side := func(n int) *int {
+		if n == 0 {
+			return nil
+		}
+		return &n
+	}
+	o.Size = &[2]*int{side(width), side(height)}
+	return o
 }
 
 func (o Overlay) position() *Watermark {

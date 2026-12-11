@@ -73,10 +73,9 @@ func Brand(ctx context.Context) (*ffmpeg.DiskExportResult, error) {
 		return nil, err
 	}
 
-	logo := ffmpeg.NewOverlay(image)
+	logo := ffmpeg.NewOverlay(image).ScaledTo(160, 0)
 	logo.Horizontal = ffmpeg.Far(20)
 	logo.Vertical = ffmpeg.Far(15)
-	logo.Size = &[2]*int{new(160), nil}
 	logo.Opacity = 0.8
 
 	output, err := ffmpeg.NewOutput().
@@ -97,7 +96,7 @@ func Brand(ctx context.Context) (*ffmpeg.DiskExportResult, error) {
 
 :::
 
-The PHP `center` method centers each axis without a pinned edge. Pinning opposite edges raises an exception. An `Overlay` in Rust or Go takes one `Edge` per axis, such as `ffmpeg.Far(20)` in Go. The local `Watermark` builders of Rust and Go use the last position setter on each axis. Call `center` before an edge setter to center only the other axis.
+The PHP `center` method centers each axis without a pinned edge. Pinning opposite edges raises an exception. An `Overlay` in Rust or Go takes one `Edge` per axis, such as `ffmpeg.Far(20)` in Go. Rust sets the size in the `size` field. In Go, `ScaledTo` returns the overlay at the given size, and a `0` dimension keeps the aspect ratio. The local `Watermark` builders of Rust and Go use the last position setter on each axis. Call `center` before an edge setter to center only the other axis.
 
 You may add multiple marks by calling `watermark` again. Both packages support multiple outputs, HLS variants and images staged from other disks. The video requires encoding. For custom maps, graphs or additional inputs, see [Custom Filter Graphs](/transforming-media/compose-multiple-inputs-and-outputs#custom-filter-graphs).
 

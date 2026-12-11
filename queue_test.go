@@ -107,6 +107,19 @@ func TestCompositionPlansRestoreAndValidate(t *testing.T) {
 	if err := ffmpeg.NewCompositionPlan(src).Output(out).Watermark(ffmpeg.NewOverlay(location("inputs", "logo.png"))).Validate(); err != nil {
 		t.Fatal(err)
 	}
+	scaled := ffmpeg.NewOverlay(location("inputs", "logo.png")).ScaledTo(16, 0)
+	if size := must(json.Marshal(scaled.Size)); string(size) != "[16,null]" {
+		t.Fatalf("size = %s", size)
+	}
+	if err := ffmpeg.NewCompositionPlan(src).Output(out).Watermark(scaled).Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, size := range [][2]int{{0, 0}, {-16, 9}} {
+		bad := ffmpeg.NewOverlay(location("inputs", "logo.png")).ScaledTo(size[0], size[1])
+		if ffmpeg.NewCompositionPlan(src).Output(out).Watermark(bad).Validate() == nil {
+			t.Fatalf("accepted an overlay scaled to %v", size)
+		}
+	}
 	song := must(ffmpeg.NewOutput().To(location("media", "song.mp3")))
 	if err := ffmpeg.NewCompositionPlan(src).CoverArt(location("inputs", "art.jpg")).Output(song).Validate(); err != nil {
 		t.Fatal(err)
