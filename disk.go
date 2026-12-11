@@ -202,6 +202,10 @@ type DiskLoudnessResult struct {
 	SampleRate int
 }
 
+// ActualMode returns the normalization mode FFmpeg used, which can be dynamic even when linear
+// was requested.
+func (r *DiskLoudnessResult) ActualMode() string { return r.Normalization.Mode }
+
 // DiskWaveformPeaksResult holds the decoded peaks with the disk receipt.
 type DiskWaveformPeaksResult struct {
 	// Export is the receipt of the published JSON file.

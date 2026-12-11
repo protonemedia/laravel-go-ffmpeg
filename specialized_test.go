@@ -49,7 +49,7 @@ func TestSpecializedExportsReturnTheMeasurementsOfThePublishedRun(t *testing.T) 
 	}
 	if len(loudness.Export.Files) != 1 || loudness.Export.Files[0] != output || loudness.Measurement.InputIntegrated == nil ||
 		loudness.Normalization.OutputIntegrated == nil || math.Abs(*loudness.Normalization.OutputIntegrated+18) > 0.6 ||
-		loudness.RequestedMode != "linear" || loudness.SampleRate != 48000 {
+		loudness.RequestedMode != "linear" || loudness.ActualMode() != loudness.Normalization.Mode || loudness.ActualMode() == "" || loudness.SampleRate != 48000 {
 		t.Fatalf("loudness = %+v", loudness)
 	}
 	if codec, _ := must2(probeDisk(t, ctx, output).Audio()).Codec(); codec != "pcm_s24le" {
