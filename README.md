@@ -37,10 +37,9 @@ Install Go 1.27 or later and matching FFmpeg and FFprobe releases, version 9.0 o
 
 ```sh
 go get github.com/protonemedia/laravel-go-ffmpeg@v0.1.0-beta.1
-go mod tidy
 ```
 
-The module requires Laravel Go 0.3. Run `go mod tidy` once your code imports the package, because `go get` lists it as `// indirect` until then.
+The module requires Laravel Go 0.3. Add the package to `bootstrap/app.go` before you run `go mod tidy`, because `go mod tidy` removes a module that no code imports.
 
 <a name="probe-and-encode"></a>
 

@@ -31,7 +31,7 @@ go get github.com/protonemedia/laravel-go-ffmpeg@v0.1.0-beta.1
 
 Composer discovers the PHP service provider and facade. Applications on Laravel 9 through 12 may install [version 8](https://github.com/protonemedia/laravel-ffmpeg/tree/8.x). Cargo enables the `laravel` feature by default, including the service provider, disks, queues, and signed playback routes. For synchronous processing outside Laravel, you may set `default-features = false` on the dependency.
 
-**FFmpeg for Laravel Go is in beta.** The module works with go.laravel.com 0.3.0 and the newest 0.3 release, which CI tests. `go get` lists the module as `// indirect` in `go.mod` until your code imports it, so run `go mod tidy` once you have added the package to your application. A Go program outside Laravel may use `ffmpeg.NewEngine()` for synchronous processing without the package.
+**FFmpeg for Laravel Go is in beta.** The module works with go.laravel.com 0.3.0 and the newest 0.3 release, which CI tests. `go get` lists the module as `// indirect` in `go.mod` until your code imports it. Add the package to `bootstrap/app.go` before you run `go mod tidy`, because `go mod tidy` removes a module that no code imports. A Go program outside Laravel may use `ffmpeg.NewEngine()` for synchronous processing without the package.
 
 ## Publishing the Configuration {#publishing-the-configuration}
 
