@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -11,7 +12,12 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
 	"go.laravel.com/storage"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 )
 
 // application builds a test application with a media disk and a private receipts disk.
@@ -24,8 +30,10 @@ func application(t *testing.T, events bool, listeners ...laravel.Listener) *lara
 			c.EnableEvents = events
 		})},
 		Configure: func(cfg *config.Config, _ *config.Env) {
-			cfg.Filesystems.Disks["receipts"] = config.LocalDisk{Root: filepath.Join(root, "receipts")}
-			cfg.Filesystems.Disks["media"] = config.LocalDisk{Root: filepath.Join(root, "media")}
+			for _, name := range []string{"local", "receipts", "media", "inputs", "audio", "keys"} {
+				cfg.Filesystems.Disks[name] = config.LocalDisk{Root: filepath.Join(root, name)}
+			}
+			cfg.Filesystems.Disks["media"] = config.LocalDisk{Root: filepath.Join(root, "media"), Mount: "/media", Public: true}
 		},
 		Listeners: listeners,
 	}, laraveltest.Env(map[string]string{
@@ -38,16 +46,29 @@ func application(t *testing.T, events bool, listeners ...laravel.Listener) *lara
 func location(disk, key string) ffmpeg.DiskPath { return must(ffmpeg.NewDiskPath(disk, key)) }
 
 // upload stores the fixture video on the media disk at key.
-func upload(t *testing.T, ctx context.Context, key string) {
+func upload(t *testing.T, ctx context.Context, key string) { uploadTo(t, ctx, "media", key) }
+
+// uploadTo stores the fixture video on disk at key.
+func uploadTo(t *testing.T, ctx context.Context, disk, key string) {
 	t.Helper()
 	_, dir := fixture(t)
 	data, err := os.ReadFile(filepath.Join(dir, "video.mkv"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := storage.Use("media").Put(ctx, key, data); err != nil {
+	if err := storage.Use(disk).Put(ctx, key, data); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// probeDisk stages a published file and probes it.
+func probeDisk(t *testing.T, ctx context.Context, at ffmpeg.DiskPath) *ffmpeg.ProbeResult {
+	t.Helper()
+	staged, err := ffmpeg.From(ctx).Open(ctx, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return must(staged.Probe())
 }
 
 func TestPackageReadsTheEnvironmentAndAppliesOverrides(t *testing.T) {
@@ -136,4 +157,78 @@ func TestExportsRunDirectlyAndOnTheQueueWithReceipts(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Disk("media").AssertMissing("encoded/lesson.mp4").AssertExists("uploads/lesson.mkv")
+}
+
+func png(t *testing.T) []byte {
+	t.Helper()
+	return must(ffmpeg.NewEngine().Run("-f", "lavfi", "-i", "color=size=48x32", "-frames:v", "1", "-c:v", "png", "-threads", "1", "-f", "image2pipe", "pipe:1")).Stdout
+}
+
+func TestSequencesStageTheExactRangeOfImagesFromADisk(t *testing.T) {
+	client := application(t, false)
+	ctx := client.Context()
+	image := png(t)
+	for _, key := range []string{"lesson/shot-0003.png", "lesson/shot-0004.png", "lesson/shot-0005.png"} {
+		must(0, storage.Use("media").Put(ctx, key, image))
+	}
+	service := ffmpeg.From(ctx)
+	pattern := location("media", "lesson/shot-%04d.png")
+	sequence := must(service.OpenSequence(ctx, pattern, 2, "5", 4))
+	if must(service.OpenSequence(ctx, pattern, 2, "5", 4)).Identity() != sequence.Identity() {
+		t.Fatal("the same range has two identities")
+	}
+	a, b := must(service.Open(ctx, location("media", "lesson/shot-0004.png"))), must(service.Open(ctx, location("media", "lesson/shot-0004.png")))
+	if a.Identity() != b.Identity() || b.Label() != "lesson/shot-0004.png" {
+		t.Fatalf("identity %d/%d, label %s", a.Identity(), b.Identity(), b.Label())
+	}
+	must(0, a.Close())
+	if _, err := os.Stat(a.Path()); err == nil {
+		t.Fatal("Close kept the downloaded copy")
+	}
+	metadata := must(sequence.Probe())
+	if width, _ := must2(metadata.Video()).Width(); width != 48 {
+		t.Fatalf("width = %d", width)
+	}
+	if duration, _ := metadata.Duration(); duration != 0.4 {
+		t.Fatalf("duration = %v", duration)
+	}
+	if _, err := service.OpenSequence(ctx, pattern, 3, "5", 4); err == nil {
+		t.Fatal("opened a range with a missing image")
+	}
+	must(0, storage.Use("local").Put(ctx, "file.png", image))
+	if !must(service.OpenDefault(ctx, "file.png")).IsValid() {
+		t.Fatal("the default disk image is invalid")
+	}
+}
+
+type imageForm struct {
+	Image *web.Upload `json:"image"`
+}
+
+func (f *imageForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Image, rule.Required))
+}
+
+func TestUploadsOutliveTheirRequestForm(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{Routes: laravel.Routes{Bare: func(router *routing.Router, _ *config.Config) {
+		router.Post("/size", func(r *web.Request) *web.Response {
+			form, err := r.Validate[imageForm]()
+			if err != nil {
+				return web.Fail(err)
+			}
+			media, err := ffmpeg.NewEngine().OpenUpload(form.Image)
+			if err != nil {
+				return web.Fail(err)
+			}
+			// The request's temporary copy disappears before FFmpeg reads the media.
+			must(0, os.Remove(form.Image.Path()))
+			metadata, err := media.Probe()
+			if err != nil {
+				return web.Fail(err)
+			}
+			width, _ := must2(metadata.Video()).Width()
+			return web.Text(strconv.Itoa(width))
+		})
+	}}})
+	client.Upload("/size", nil, webtest.File{Field: "image", Name: "untrusted-name.png", Content: png(t)}).AssertOK().AssertSee("48")
 }
