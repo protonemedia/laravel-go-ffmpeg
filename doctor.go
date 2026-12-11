@@ -37,7 +37,7 @@ func (d *doctorCommand) Flags(flags *flag.FlagSet) {
 	list := func(target *[]string, name, usage string) {
 		add := func(value string) error { *target = append(*target, value); return nil }
 		flags.Func(name, usage, add)
-		flags.Func("require-"+name, usage, add)
+		flags.Func("require-"+name, "Same as --"+name, add)
 	}
 	list(&d.encoder, "encoder", "Require an encoder, such as libx264")
 	list(&d.muxer, "muxer", "Require a muxer, such as mp4")
