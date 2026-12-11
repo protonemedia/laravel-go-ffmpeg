@@ -219,6 +219,7 @@ Run the tests from the repository root with both binaries on PATH.
 ```sh
 go test -race ./...
 (cd examples/docs && go test ./...)
+(cd examples/smoke && go test ./...)
 ```
 
-The tests generate short media fixtures, run the binaries, and inspect the resulting files and manifests. The `examples/docs` module compiles every Laravel Go example in the guide.
+The tests generate short media fixtures, run the binaries, and inspect the resulting files and manifests. The `examples/docs` module compiles every Laravel Go example in the guide. The `examples/smoke` module builds a minimal application, runs its server and a queue worker, and checks uploads, disk exports, a watermark, queued jobs, signed HLS playback and parallel HLS over HTTP.

@@ -48,6 +48,7 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go -C scripts/check-module-archive run .
 go test -race ./...
 (cd examples/docs && go test ./...)
+(cd examples/smoke && go test ./...)
 pnpm install --frozen-lockfile && pnpm docs:build
 ```
 
