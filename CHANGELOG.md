@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.1.0-beta.2 - 2026-12-12
+
 - Add `Output.Subtitle` to set the subtitle codec (`-c:s`).
 - Add `Output.PixelFormat` and `Track.PixelFormat` to set the video pixel format (`-pix_fmt`), replacing the `yuv420p` default of libx264.
 - Add `Output.AudioChannels` to set the channel count of every audio track (`-ac`).
