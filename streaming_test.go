@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	ffmpeg "github.com/protonemedia/laravel-go-ffmpeg"
 )
@@ -471,6 +472,20 @@ func TestDASHAndHLSShareFragments(t *testing.T) {
 	}
 	if got := result.AdaptationSets["pictures"]; !slices.Equal(got, []string{"picture"}) {
 		t.Errorf("adaptation sets %v", result.AdaptationSets)
+	}
+}
+
+func TestLiveWindowSurvivesASlowPublishCallback(t *testing.T) {
+	media, dir := source(t)
+	result := must(media.LiveHLS(0.4, 2).OnPublish(func(s *ffmpeg.LiveResult) error {
+		if len(s.Segments) > 2 {
+			t.Errorf("%d segments listed, want at most 2", len(s.Segments))
+		}
+		time.Sleep(1300 * time.Millisecond)
+		return nil
+	}).Run(filepath.Join(dir, "live")))
+	if result.Status != ffmpeg.LiveCompleted || len(result.Segments) != 2 || result.PublishedSegments <= 2 {
+		t.Errorf("status %s with %d listed of %d published segments", result.Status, len(result.Segments), result.PublishedSegments)
 	}
 }
 

@@ -11,6 +11,7 @@
 - Add `Output.KeyframeInterval` and `Track.KeyframeInterval` for a fixed keyframe interval (`-g`, `-keyint_min` and `-sc_threshold 0`). DASH representations reject keyframe interval settings.
 - Add `Media.HardwareDecoding` and `NewHardwareDecoding` to decode an input with a hardware accelerator (`-hwaccel`, `-hwaccel_device` and `-hwaccel_output_format`).
 - Add `Output.HardwareDevice` and `NewHardwareDevice` to declare hardware devices (`-init_hw_device`) and the filter graph's device (`-filter_hw_device`).
+- Keep live HLS sessions running when a poll or an `OnPublish` callback falls behind FFmpeg. Before, a delay longer than the window failed the session with a sequence gap error.
 
 ## 0.1.0-beta.1 - 2026-12-12
 

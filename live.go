@@ -210,9 +210,11 @@ func (l *LiveHLS) session(state *liveSession, start time.Time) error {
 		args = append(args, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn", "-c:v", "libx264", "-preset", "veryfast",
 			"-tune", "zerolatency", "-c:a", "aac", "-af", "aresample=async=1")
 		args = keyframes(args, "-force_key_frames", l.seconds)
-		window := strconv.Itoa(l.window)
-		args = append(args, "-flags:v", "+cgop", "-f", "hls", "-hls_time", formatFloat(l.seconds), "-hls_list_size", window,
-			"-hls_delete_threshold", window, "-hls_flags", "delete_segments+temp_file", "-start_number", strconv.Itoa(startNumber),
+		// The staged playlist keeps 30 seconds beyond the window, so a slow poll or publish
+		// callback does not lose segments before they are published.
+		staged := strconv.Itoa(l.window + int(math.Ceil(30/l.seconds)))
+		args = append(args, "-flags:v", "+cgop", "-f", "hls", "-hls_time", formatFloat(l.seconds), "-hls_list_size", staged,
+			"-hls_delete_threshold", staged, "-hls_flags", "delete_segments+temp_file", "-start_number", strconv.Itoa(startNumber),
 			"-hls_segment_filename", filepath.Join(stage, "segment-%012d.ts"), playlist)
 		tick := func() error {
 			if err := l.check(start); err != nil {
