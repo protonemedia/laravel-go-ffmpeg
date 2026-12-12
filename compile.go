@@ -503,6 +503,9 @@ func (o *Output) compile(outputs []destination, inputs [][]string, dests []strin
 		if err := validateCopyOptions(s); err != nil {
 			return nil, err
 		}
+		if s.fastStart && !listed("mp4 m4v m4a mov 3gp", extension(path)) {
+			return nil, Invalid("Fast start requires an MP4, M4V, M4A, MOV or 3GP destination")
+		}
 		if st.cover != nil && (!listed("mp3 m4a mp4", extension(path)) || len(s.maps) > 0 || s.omitVideo || s.omitAudio ||
 			!trackIsDefault(&s.video) || !trackIsDefault(&s.audio) || len(s.videoTracks) > 0 || len(s.audioTracks) > 0 ||
 			len(s.options) > 0 || len(s.dispositions) > 0 || s.clip != nil) {

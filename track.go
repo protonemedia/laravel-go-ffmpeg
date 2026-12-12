@@ -56,6 +56,18 @@ func (t *Track) SampleRate(hertz int) *Track { return t.set("ar", strconv.Itoa(h
 // Channels sets the number of audio channels, such as 2 for stereo (-ac).
 func (t *Track) Channels(count int) *Track { return t.set("ac", strconv.Itoa(count)) }
 
+// PixelFormat sets the pixel format of a video track (-pix_fmt), such as yuv420p10le. It
+// replaces the yuv420p default of libx264.
+func (t *Track) PixelFormat(format string) *Track { return t.set("pix_fmt", format) }
+
+// KeyframeInterval places a keyframe every frames frames on a video track, with scene cut
+// detection off (-g, -keyint_min and -sc_threshold 0). The interval must be positive.
+// DASH representations reject it, since DASH aligns keyframes with its segments.
+func (t *Track) KeyframeInterval(frames int) *Track {
+	n := strconv.Itoa(frames)
+	return t.set("g", n).set("keyint_min", n).set("sc_threshold", "0")
+}
+
 // Option sets an allowlisted encoder option for this track, such as pix_fmt or sample_fmt.
 // A leading - is ignored, and the value is validated even when options are unrestricted.
 func (t *Track) Option(name string, value any) *Track {

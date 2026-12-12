@@ -217,6 +217,7 @@ type settingsJSON struct {
 	Tags             [][3]*string         `json:"tags"`
 	Dispositions     [][2]string          `json:"dispositions"`
 	Options          []string             `json:"options"`
+	FastStart        bool                 `json:"fast_start,omitzero"`
 }
 
 func (s settings) toJSON() settingsJSON {
@@ -226,6 +227,7 @@ func (s settings) toJSON() settingsJSON {
 		Maps: []string{}, OmitVideo: s.omitVideo, OmitAudio: s.omitAudio, RequireVideo: s.requireVideo,
 		MetadataFrom: s.metadataFrom, ExplicitMetadata: s.explicitMetadata,
 		Tags: [][3]*string{}, Dispositions: [][2]string{}, Options: append([]string{}, s.options...),
+		FastStart: s.fastStart,
 	}
 	for n, t := range s.videoTracks {
 		out.VideoTracks[strconv.Itoa(n)] = t.toJSON()
@@ -297,7 +299,7 @@ func (j settingsJSON) settings() (settings, error) {
 	for _, d := range j.Dispositions {
 		s.dispositions = append(s.dispositions, disposition{selector: d[0], flags: d[1]})
 	}
-	s.options = j.Options
+	s.options, s.fastStart = j.Options, j.FastStart
 	return s, nil
 }
 

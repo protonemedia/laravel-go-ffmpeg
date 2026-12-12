@@ -132,6 +132,20 @@ func validateOptions(tokens []string, scope optionScope, restricted bool) error 
 	return nil
 }
 
+// dropOptions returns tokens without the option and value pairs for which drop reports true.
+// A value never starts with a non-numeric -, so a flag can't be mistaken for one.
+func dropOptions(tokens []string, drop func(flag, value string) bool) []string {
+	var out []string
+	for i := 0; i < len(tokens); i++ {
+		if i+1 < len(tokens) && drop(tokens[i], tokens[i+1]) {
+			i++
+			continue
+		}
+		out = append(out, tokens[i])
+	}
+	return out
+}
+
 func digits(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
 
 func positiveFloat(s string) bool {

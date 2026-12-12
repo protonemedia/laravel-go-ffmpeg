@@ -381,6 +381,51 @@ func (m *Media) WithInputOptions(options ...string) (*Media, error) {
 	return c, nil
 }
 
+// HardwareDecoding returns a copy that decodes this input with a hardware accelerator
+// (-hwaccel, with -hwaccel_device and -hwaccel_output_format when set). It replaces earlier
+// hardware decoding settings and fails for values outside the input option rules.
+func (m *Media) HardwareDecoding(decoding *HardwareDecoding) (*Media, error) {
+	if decoding == nil {
+		return nil, Invalid("Expected hardware decoding settings")
+	}
+	tokens := []string{"-hwaccel", decoding.kind}
+	if decoding.device != nil {
+		tokens = append(tokens, "-hwaccel_device", *decoding.device)
+	}
+	if decoding.outputFormat != nil {
+		tokens = append(tokens, "-hwaccel_output_format", *decoding.outputFormat)
+	}
+	if err := validateOptions(tokens, scopeInput, true); err != nil {
+		return nil, err
+	}
+	c := m.clone()
+	c.options = dropOptions(c.options, func(flag, _ string) bool {
+		return listed("-hwaccel -hwaccel_device -hwaccel_output_format", flag)
+	})
+	return c.WithInputOptions(tokens...)
+}
+
+// HardwareDecoding holds the hardware decoding settings of an input for
+// [Media.HardwareDecoding]. Start one with [NewHardwareDecoding].
+type HardwareDecoding struct {
+	kind                 string
+	device, outputFormat *string
+}
+
+// NewHardwareDecoding returns settings that decode with the accelerator kind, such as cuda,
+// vaapi or qsv.
+func NewHardwareDecoding(kind string) *HardwareDecoding { return &HardwareDecoding{kind: kind} }
+
+// Device selects the accelerator's device, such as 0 or /dev/dri/renderD128.
+func (h *HardwareDecoding) Device(device string) *HardwareDecoding { h.device = &device; return h }
+
+// OutputFormat keeps decoded frames in this format, such as cuda, so they stay in device
+// memory for hardware filters and encoders.
+func (h *HardwareDecoding) OutputFormat(format string) *HardwareDecoding {
+	h.outputFormat = &format
+	return h
+}
+
 // InputArgs returns the FFmpeg arguments that open this input, ending with -i and its path
 // or URL. They include a protocol allowlist, transport options and the input options. It
 // fails when a local file is missing.
