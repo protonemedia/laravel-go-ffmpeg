@@ -47,18 +47,16 @@ go vet ./...
 go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go -C scripts/check-module-archive run .
 go test -race ./...
-(cd examples/docs && go test ./...)
 (cd examples/smoke && go test ./...)
-pnpm install --frozen-lockfile && pnpm docs:build
 ```
 
 - **Add tests!** - Your patch won't be accepted if it doesn't have tests. `scripts/mutations.json` lists changes to the module that the tests must catch. Run `python3 -I scripts/check-mutations.py scripts/mutations.json` after changing a test, and add a mutation for new behavior.
 
 - **Document every exported identifier** - Every exported type, function and method has a doc comment. Keep secrets, such as encryption keys, out of `String` output and error messages.
 
-- **Keep the guide's examples compiling** - The `examples/docs` module compiles every `go [Laravel Go]` example in `docs/`. A line that starts with `# ` compiles with the example but is hidden on the docs site, so use it to define values the example needs instead of leaving the example uncompiled.
+- **Keep the guide's examples compiling** - The [documentation](https://protone.media/open-source-docs/laravel-ffmpeg) lives in [protonemedia/laravel-ffmpeg](https://github.com/protonemedia/laravel-ffmpeg), whose Docs workflow compiles every `go [Laravel Go]` example against this repository's main branch. When you change the public API, update the examples there too.
 
-- **Document any change in behaviour** - Make sure the `README.md`, the pages in `docs/` and the `CHANGELOG.md` are kept up-to-date.
+- **Document any change in behaviour** - Make sure the documentation and the `CHANGELOG.md` are kept up-to-date.
 
 - **Consider our release cycle** - We try to follow [SemVer v2.0.0](https://semver.org/). Randomly breaking public APIs is not an option. The module supports every Laravel Go 0.3 release, and CI tests the lowest and newest of them.
 

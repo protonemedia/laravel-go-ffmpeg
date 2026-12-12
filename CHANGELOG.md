@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.1.0-beta.1 - 2026-12-12
+
 - Add `NewEngine` and `Engine.Open`, `OpenURL`, `DownloadURL`, `OpenRTSP`, `OpenSequence`, `OpenUpload` and `LiveSource` to open local files, URLs, cameras, image sequences and request uploads.
 - Add `Media.Probe`, `ProbeQuery` and `ProbeCached` to read stream metadata, with an application-owned `ProbeCache`.
 - Add `Media.Export` to set codecs, map tracks, attach art, apply filters and write multiple outputs, with `Inspect` to read the arguments first.
