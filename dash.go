@@ -211,6 +211,12 @@ func (d *DASHExport) command(entry string, inspect bool) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		if slices.ContainsFunc([]string{"g", "keyint_min", "sc_threshold"}, func(name string) bool {
+			_, ok := track.params[name]
+			return ok
+		}) {
+			return nil, Invalid("DASH owns the keyframe interval of its representations")
+		}
 		codec := track.params["c"]
 		_, pixFmt := track.params["pix_fmt"]
 		args = track.appendParams(args, strconv.Itoa(i), codec == "libx264" && !pixFmt)

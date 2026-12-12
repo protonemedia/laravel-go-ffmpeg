@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+- Add `Output.Subtitle` to set the subtitle codec (`-c:s`).
+- Add `Output.PixelFormat` and `Track.PixelFormat` to set the video pixel format (`-pix_fmt`), replacing the `yuv420p` default of libx264.
+- Add `Output.AudioChannels` to set the channel count of every audio track (`-ac`).
+- Add `Output.FastStart` to move the index of an MP4, M4V, M4A, MOV or 3GP file to its start (`-movflags +faststart`). Other destinations are rejected.
+- Add `Output.KeyframeInterval` and `Track.KeyframeInterval` for a fixed keyframe interval (`-g`, `-keyint_min` and `-sc_threshold 0`). DASH representations reject keyframe interval settings.
+- Add `Media.HardwareDecoding` and `NewHardwareDecoding` to decode an input with a hardware accelerator (`-hwaccel`, `-hwaccel_device` and `-hwaccel_output_format`).
+- Add `Output.HardwareDevice` and `NewHardwareDevice` to declare hardware devices (`-init_hw_device`) and the filter graph's device (`-filter_hw_device`).
+
 ## 0.1.0-beta.1 - 2026-12-12
 
 - Add `NewEngine` and `Engine.Open`, `OpenURL`, `DownloadURL`, `OpenRTSP`, `OpenSequence`, `OpenUpload` and `LiveSource` to open local files, URLs, cameras, image sequences and request uploads.

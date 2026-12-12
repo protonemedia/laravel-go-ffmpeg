@@ -45,6 +45,7 @@ type settings struct {
 	dispositions             []disposition
 	options                  []string
 	resources                []resource
+	fastStart                bool
 	invalid                  string
 	configured               bool
 }
@@ -154,6 +155,44 @@ func (o *Output) VideoOption(name string, value any) *Output {
 		s.requireVideo = true
 		s.video.set(strings.TrimLeft(name, "-"), fmt.Sprint(value))
 	})
+}
+
+// Subtitle sets the subtitle codec (-c:s), such as copy, mov_text or webvtt. A later call
+// replaces the codec.
+func (o *Output) Subtitle(codec string) *Output {
+	return o.change(func(s *settings) {
+		tokens := []string{"-c:s", codec}
+		if err := validateOptions(tokens, scopeOutput, true); err != nil {
+			s.fail(err.Error())
+		}
+		s.options = append(dropOptions(s.options, func(flag, _ string) bool { return flag == "-c:s" }), tokens...)
+	})
+}
+
+// PixelFormat sets the pixel format of every video track (-pix_fmt:v), such as yuv420p or
+// yuv420p10le. It replaces the yuv420p default of libx264.
+func (o *Output) PixelFormat(format string) *Output { return o.VideoOption("pix_fmt", format) }
+
+// AudioChannels sets the number of channels of every audio track (-ac:a), such as 2 for
+// stereo. [Track.Channels] overrides it for one track.
+func (o *Output) AudioChannels(count int) *Output { return o.AudioOption("ac", count) }
+
+// FastStart moves the MP4 index to the start of the file (-movflags +faststart), so
+// playback can begin before the download completes. The destination must be an mp4, m4v,
+// m4a, mov or 3gp file.
+func (o *Output) FastStart() *Output {
+	return o.change(func(s *settings) {
+		s.fastStart = true
+		s.options = append(dropOptions(s.options, func(flag, value string) bool {
+			return flag == "-movflags" && value == "+faststart"
+		}), "-movflags", "+faststart")
+	})
+}
+
+// KeyframeInterval places a keyframe every frames frames on every video track, with scene
+// cut detection off (-g, -keyint_min and -sc_threshold 0). The interval must be positive.
+func (o *Output) KeyframeInterval(frames int) *Output {
+	return o.VideoOption("g", frames).VideoOption("keyint_min", frames).VideoOption("sc_threshold", 0)
 }
 
 // AudioOption sets an audio encoder option for every audio track, such as ac or
@@ -604,6 +643,86 @@ func (o *Output) GlobalOptions(tokens ...string) *Output {
 	c.global = append(c.global, tokens...)
 	return o
 }
+
+// HardwareDevice declares a hardware device for decoders, encoders and filters
+// (-init_hw_device), and with [HardwareDevice.ForFilters] makes it the device of the
+// filter graph (-filter_hw_device). Declare a device before the devices derived from it.
+// Declaring a name again replaces its earlier declaration, and a later filter device
+// replaces the earlier one.
+func (o *Output) HardwareDevice(device *HardwareDevice) *Output {
+	c := o.composition()
+	if device == nil {
+		o.settings.fail("Expected a hardware device")
+		return o
+	}
+	value := device.kind + "=" + device.name
+	if device.path != nil {
+		value += ":" + *device.path
+	}
+	if device.from != nil {
+		value += "@" + *device.from
+	}
+	global := slices.Clone(c.global)
+	replaced := false
+	for i := 0; i+1 < len(global); i++ {
+		if global[i] == "-init_hw_device" && hardwareDeviceName(global[i+1]) == device.name {
+			global[i+1], replaced = value, true
+		}
+	}
+	if !replaced {
+		global = append(global, "-init_hw_device", value)
+	}
+	if device.filters {
+		global = append(dropOptions(global, func(flag, _ string) bool { return flag == "-filter_hw_device" }),
+			"-filter_hw_device", device.name)
+	}
+	var declared []string
+	for i := 0; i+1 < len(global); i++ {
+		if global[i] == "-init_hw_device" || global[i] == "-filter_hw_device" {
+			declared = append(declared, global[i], global[i+1])
+		}
+	}
+	if device.path != nil && device.from != nil {
+		o.settings.fail("A hardware device has either a path or a parent device")
+	} else if err := validateOptions(declared, scopeGlobal, true); err != nil {
+		o.settings.fail(err.Error())
+	}
+	c.global = global
+	return o
+}
+
+func hardwareDeviceName(value string) string {
+	_, device, _ := strings.Cut(value, "=")
+	if i := strings.IndexAny(device, "@:"); i >= 0 {
+		return device[:i]
+	}
+	return device
+}
+
+// HardwareDevice holds a hardware device declaration for [Output.HardwareDevice]. Start one
+// with [NewHardwareDevice].
+type HardwareDevice struct {
+	kind, name string
+	path, from *string
+	filters    bool
+}
+
+// NewHardwareDevice returns a declaration of a device of type kind, such as vaapi, cuda or
+// qsv, named name.
+func NewHardwareDevice(kind, name string) *HardwareDevice {
+	return &HardwareDevice{kind: kind, name: name}
+}
+
+// Path opens the device at path, such as /dev/dri/renderD128 or a device number like 0. It
+// can't be combined with [HardwareDevice.DerivedFrom].
+func (d *HardwareDevice) Path(path string) *HardwareDevice { d.path = &path; return d }
+
+// DerivedFrom derives the device from the earlier declared device named parent. It can't be
+// combined with [HardwareDevice.Path].
+func (d *HardwareDevice) DerivedFrom(parent string) *HardwareDevice { d.from = &parent; return d }
+
+// ForFilters makes this the device of the filter graph (-filter_hw_device).
+func (d *HardwareDevice) ForFilters() *HardwareDevice { d.filters = true; return d }
 
 // WithOutput declares a local output at path with settings from [NewOutput]. Run the
 // declared outputs together with [Output.SaveOutputs].

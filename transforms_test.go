@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -564,5 +565,189 @@ func TestConformedConcatPreservesDelayAndSelectsTheRequestedChannel(t *testing.T
 	}{{1000, 0}, {8000, 0.3}, {17000, 0}, {20032, 0.3}} {
 		v := math.Float64frombits(binary.LittleEndian.Uint64(audio[c.frame*8:]))
 		near(t, fmt.Sprintf("sample %d", c.frame), v, c.want, 0.0001)
+	}
+}
+
+// hasRun reports whether args contains run as consecutive arguments.
+func hasRun(args []string, run ...string) bool {
+	for i := range args {
+		if i+len(run) <= len(args) && slices.Equal(args[i:i+len(run)], run) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestOptionHelpersCompileToTheirFFmpegArguments(t *testing.T) {
+	media := ffmpeg.NewEngine().Open("lesson.mp4")
+	args := must(media.Export().Video("libx264").Subtitle("webvtt").Subtitle("mov_text").
+		PixelFormat("yuv420p").PixelFormat("yuv420p10le").AudioChannels(6).AudioChannels(2).
+		FastStart().FastStart().KeyframeInterval(24).KeyframeInterval(48).
+		VideoStream(1, ffmpeg.NewTrack().PixelFormat("yuv444p").KeyframeInterval(12)).
+		AudioStream(0, ffmpeg.NewTrack().Channels(1)).Inspect())
+	for _, run := range [][]string{{"-c:s", "mov_text"}, {"-pix_fmt:v", "yuv420p10le"}, {"-ac:a", "2"},
+		{"-movflags", "+faststart"}, {"-g:v", "48", "-keyint_min:v", "48"}, {"-sc_threshold:v", "0"},
+		{"-g:v:1", "12", "-keyint_min:v:1", "12", "-pix_fmt:v:1", "yuv444p", "-sc_threshold:v:1", "0"}, {"-ac:a:0", "1"}} {
+		if !hasRun(args, run...) {
+			t.Errorf("%q is missing from %q", run, args)
+		}
+	}
+	for _, replaced := range []string{"webvtt", "yuv420p", "6", "24"} {
+		if slices.Contains(args, replaced) {
+			t.Errorf("the replaced value %s remains in %q", replaced, args)
+		}
+	}
+	if n := count(args, func(a string) bool { return a == "-movflags" || a == "-c:s" }); n != 2 {
+		t.Errorf("%d -movflags and -c:s options, want one each", n)
+	}
+	if hasRun(args, "-pix_fmt:v", "yuv420p") || hasRun(args, "-pix_fmt:v:1", "yuv420p") {
+		t.Error("the libx264 default pixel format was added next to an explicit one")
+	}
+
+	devices := must(media.Export().
+		HardwareDevice(ffmpeg.NewHardwareDevice("vaapi", "base").Path("/dev/dri/renderD128")).
+		HardwareDevice(ffmpeg.NewHardwareDevice("qsv", "derived").DerivedFrom("base")).
+		HardwareDevice(ffmpeg.NewHardwareDevice("cuda", "gpu").Path("0").ForFilters()).
+		HardwareDevice(ffmpeg.NewHardwareDevice("qsv", "derived").DerivedFrom("base").ForFilters()).Inspect())
+	want := []string{"-init_hw_device", "vaapi=base:/dev/dri/renderD128", "-init_hw_device", "qsv=derived@base",
+		"-init_hw_device", "cuda=gpu:0", "-filter_hw_device", "derived", "-protocol_whitelist"}
+	if !slices.Equal(devices[:len(want)], want) {
+		t.Errorf("devices = %q, want %q first", devices, want)
+	}
+
+	decoded := must(media.HardwareDecoding(ffmpeg.NewHardwareDecoding("cuda").Device("0").OutputFormat("cuda")))
+	if got := must(decoded.InspectInputArgs(0)); !hasRun(got, "-hwaccel", "cuda", "-hwaccel_device", "0",
+		"-hwaccel_output_format", "cuda", "-i") {
+		t.Errorf("input args = %q", got)
+	}
+	again := must(must(decoded.WithInputOptions("-probesize", "5000000")).HardwareDecoding(ffmpeg.NewHardwareDecoding("vaapi")))
+	if got := must(again.InspectInputArgs(0)); !slices.Equal(got, []string{"-protocol_whitelist", "file",
+		"-probesize", "5000000", "-hwaccel", "vaapi", "-i", "[input:0]"}) {
+		t.Errorf("replaced input args = %q", got)
+	}
+	if decoded.HasInputOptions() == media.HasInputOptions() {
+		t.Error("hardware decoding changed the original media")
+	}
+}
+
+func TestOptionHelpersRejectInvalidValues(t *testing.T) {
+	unrestricted := ffmpeg.DefaultConfig()
+	unrestricted.RestrictOptions = false
+	// The helpers validate their values even when the engine accepts any raw option.
+	for _, engine := range []*ffmpeg.Engine{ffmpeg.NewEngine(), ffmpeg.NewEngineWith(unrestricted)} {
+		rejectInvalidHelperValues(t, engine.Open("lesson.mp4"), engine.Config.RestrictOptions)
+	}
+	media := ffmpeg.NewEngine().Open("lesson.mp4")
+	both := media.Export().HardwareDevice(ffmpeg.NewHardwareDevice("vaapi", "base").Path("/dev/dri/renderD128")).
+		HardwareDevice(ffmpeg.NewHardwareDevice("qsv", "q").Path("0").DerivedFrom("base"))
+	if _, err := both.Inspect(); err == nil || err.Error() != "A hardware device has either a path or a parent device" {
+		t.Errorf("a device with a path and a parent: err = %v", err)
+	}
+	for _, path := range []string{"movie.mp4", "movie.M4V", "audio.m4a", "movie.mov", "phone.3gp"} {
+		if _, err := media.Export().FastStart().InspectFor(&path); err != nil {
+			t.Errorf("fast start to %s: %v", path, err)
+		}
+	}
+	for _, path := range []string{"movie.mkv", "movie.webm", "audio.mp3"} {
+		if _, err := media.Export().FastStart().InspectFor(&path); err == nil || !strings.Contains(err.Error(), "Fast start") {
+			t.Errorf("fast start to %s: err = %v", path, err)
+		}
+	}
+	// Only the helper is limited to MP4-family destinations; the raw option keeps working.
+	mkv := "movie.mkv"
+	if args, err := media.Export().OutputOptions("-movflags", "+faststart").InspectFor(&mkv); err != nil ||
+		!hasRun(args, "-movflags", "+faststart") {
+		t.Errorf("raw fast start to mkv: args = %q, err = %v", args, err)
+	}
+	args := must(media.Export().OutputOptions("-movflags", "+faststart").FastStart().Inspect())
+	if n := count(args, func(a string) bool { return a == "-movflags" }); n != 1 {
+		t.Errorf("FastStart after the raw option gave %d -movflags in %q", n, args)
+	}
+	if _, err := media.Export().OutputOptions("-movflags", "+faststart").FastStart().InspectFor(&mkv); err == nil {
+		t.Error("FastStart after the raw option was accepted for mkv")
+	}
+	recipe := must(ffmpeg.NewOutputRecipe(func(o *ffmpeg.Output) *ffmpeg.Output { return o.FastStart() }))
+	encoded := must(json.Marshal(recipe))
+	if !strings.Contains(string(encoded), `"fast_start":true`) {
+		t.Errorf("recipe JSON %s lacks the fast start flag", encoded)
+	}
+	if plain := must(json.Marshal(must(ffmpeg.NewOutputRecipe(func(o *ffmpeg.Output) *ffmpeg.Output {
+		return o.OutputOptions("-movflags", "+faststart")
+	})))); strings.Contains(string(plain), "fast_start") {
+		t.Errorf("recipe JSON without the helper writes the flag: %s", plain)
+	}
+	var restored ffmpeg.OutputRecipe
+	if err := json.Unmarshal(encoded, &restored); err != nil {
+		t.Fatal(err)
+	}
+	if args := must(media.Export().WithRecipe(&restored).Inspect()); !hasRun(args, "-movflags", "+faststart") {
+		t.Errorf("restored recipe args = %q", args)
+	}
+	if _, err := media.Export().WithRecipe(&restored).InspectFor(&mkv); err == nil || !strings.Contains(err.Error(), "Fast start") {
+		t.Errorf("the restored recipe lost the fast start flag: err = %v", err)
+	}
+	dash := media.DASH(2).Representation(ffmpeg.VideoRepresentation("720p", "video", "0:v:0", 2000000).
+		Settings(ffmpeg.NewTrack().KeyframeInterval(48)))
+	if _, err := dash.Inspect(); err == nil || !strings.Contains(err.Error(), "DASH owns") {
+		t.Errorf("DASH accepted a keyframe interval: %v", err)
+	}
+}
+
+func rejectInvalidHelperValues(t *testing.T, media *ffmpeg.Media, restricted bool) {
+	t.Helper()
+	for name, output := range map[string]*ffmpeg.Output{
+		"a zero keyframe interval":     media.Export().KeyframeInterval(0),
+		"a negative keyframe interval": media.Export().KeyframeInterval(-1),
+		"a negative track interval":    media.Export().VideoStream(0, ffmpeg.NewTrack().KeyframeInterval(-2)),
+		"zero audio channels":          media.Export().AudioChannels(0),
+		"an invalid subtitle codec":    media.Export().Subtitle("mov text"),
+		"an invalid pixel format":      media.Export().PixelFormat("yuv420p;rm"),
+		"an undeclared parent device":  media.Export().HardwareDevice(ffmpeg.NewHardwareDevice("qsv", "derived").DerivedFrom("base")),
+		"an unsupported device type":   media.Export().HardwareDevice(ffmpeg.NewHardwareDevice("opencl", "gpu")),
+		"a nil device":                 media.Export().HardwareDevice(nil),
+	} {
+		if _, err := output.Inspect(); !errors.Is(err, ffmpeg.ErrInvalid) {
+			t.Errorf("%s (restricted %v): err = %v", name, restricted, err)
+		}
+	}
+	for name, decoding := range map[string]*ffmpeg.HardwareDecoding{
+		"an unsupported accelerator": ffmpeg.NewHardwareDecoding("opencl"),
+		"an invalid device":          ffmpeg.NewHardwareDecoding("cuda").Device("-1x"),
+		"an invalid output format":   ffmpeg.NewHardwareDecoding("cuda").OutputFormat("cu da"),
+		"no settings":                nil,
+	} {
+		if _, err := media.HardwareDecoding(decoding); !errors.Is(err, ffmpeg.ErrInvalid) {
+			t.Errorf("%s (restricted %v): err = %v", name, restricted, err)
+		}
+	}
+}
+
+func TestOptionHelpersShapeTheEncodedFile(t *testing.T) {
+	video, dir := fixture(t)
+	path := filepath.Join(dir, "fast.mp4")
+	must(video.Export().Video("libx264").Audio("aac").PixelFormat("yuv444p").AudioChannels(1).
+		KeyframeInterval(4).FastStart().Save(path))
+	stream, _ := probe(t, path).Video()
+	if format, _ := stream.Get("pix_fmt"); format != "yuv444p" {
+		t.Errorf("pixel format = %v, want yuv444p", format)
+	}
+	audio, _ := probe(t, path).Audio()
+	if channels, _ := audio.Get("channels"); fmt.Sprint(channels) != "1" {
+		t.Errorf("channels = %v, want 1", channels)
+	}
+	data := must(os.ReadFile(path))
+	if moov, mdat := bytes.Index(data, []byte("moov")), bytes.Index(data, []byte("mdat")); moov < 0 || moov > mdat {
+		t.Errorf("moov at %d and mdat at %d, want the index first", moov, mdat)
+	}
+	packets := must(exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=flags",
+		"-of", "csv=p=0", path).Output())
+	var keys []int
+	for i, flags := range strings.Fields(string(packets)) {
+		if strings.HasPrefix(flags, "K") {
+			keys = append(keys, i)
+		}
+	}
+	if !slices.Equal(keys, []int{0, 4, 8, 12, 16}) {
+		t.Errorf("keyframes at packets %v, want every 4th of 18", keys)
 	}
 }
