@@ -172,7 +172,7 @@ func (j MarkThumbnailReady) Handle(ctx context.Context) error {
 func routes(route *routing.Router, _ *config.Config) {
 	route.Get("/login/{user}", login)
 	ffmpeg.PlaybackRoutes(route, "/lessons/{lesson}/hls",
-		ffmpeg.ModelPlayback(model.FromRoute[Lesson], "lesson"),
+		ffmpeg.ModelPlayback(model.FromRoute[Lesson]),
 	).Name("lessons.hls")
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {

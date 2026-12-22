@@ -95,8 +95,8 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    # go.mod requires go.laravel.com v0.3.0, the oldest release the module accepts.
-                    - name: go.laravel.com v0.3.0
+                    # go.mod requires go.laravel.com v0.4.0, the oldest release the module accepts.
+                    - name: go.laravel.com v0.4.0
                     - name: newest go.laravel.com
                       upgrade: true
 

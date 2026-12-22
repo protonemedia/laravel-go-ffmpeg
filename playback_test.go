@@ -431,9 +431,9 @@ func TestModelPlaybackLoadsTheRecordAndChecksItsPolicyOnEveryRequest(t *testing.
 	inventory := must(ffmpeg.NewDiskInventory(location("media", "master.m3u8"), must(must(ffmpeg.OpenPresentation(filepath.Join(dir, "master.m3u8"))).Inventory())))
 	var reads, checks atomic.Int64
 	record := lesson{visible: true, inventory: inventory, checks: &checks}
-	bind := func(r model.Request, parameter string) (lesson, error) {
+	bind := func(r model.Request, parameter ...string) (lesson, error) {
 		reads.Add(1)
-		if r.PathValue(parameter) != "geometry" {
+		if len(parameter) != 1 || r.PathValue(parameter[0]) != "geometry" {
 			return lesson{}, web.Errorf(404, "Not Found")
 		}
 		return record, nil

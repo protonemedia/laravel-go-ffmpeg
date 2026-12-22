@@ -67,12 +67,13 @@ func (s modelSource) Resolve(*web.Request) (*PlaybackInventory, error) {
 	return PlaybackInventoryFromDisk(*descriptor)
 }
 
-// ModelPlayback resolves the source from the route-bound model of parameter, which bind loads,
-// such as model.FromRoute[Lesson]. A missing record or unpublished inventory produces a 404,
-// and the model's policy runs before any playlist, segment or key is read.
-func ModelPlayback[M PlaybackModel](bind func(r model.Request, parameter string) (M, error), parameter string) func(*web.Request) (PlaybackSource, error) {
+// ModelPlayback resolves the source from the route-bound model that bind loads, such as
+// model.FromRoute[Lesson], which reads the {lesson} parameter. Pass parameter to read another
+// route parameter. A missing record or unpublished inventory produces a 404, and the model's
+// policy runs before any playlist, segment or key is read.
+func ModelPlayback[M PlaybackModel](bind func(r model.Request, parameter ...string) (M, error), parameter ...string) func(*web.Request) (PlaybackSource, error) {
 	return func(r *web.Request) (PlaybackSource, error) {
-		found, err := bind(r, parameter)
+		found, err := bind(r, parameter...)
 		if err != nil {
 			return nil, err
 		}

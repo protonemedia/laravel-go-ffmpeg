@@ -3,6 +3,7 @@
     { "name": "playback accepts excluded query parameters", "file": "playback.go", "old": "case slices.Contains(ignore, key):\n\t\t\treturn nil, false", "new": "case slices.Contains(ignore, key):" },
     { "name": "playback accepts a repeated query parameter", "file": "playback.go", "old": "if len(values) != 1 {\n\t\t\t\treturn nil, false\n\t\t\t}\n\t\t\tl.params[key] = values[0]", "new": "l.params[key] = values[0]" },
     { "name": "child URLs skip the query's route parameter, which the path value overwrites anyway (equivalent)", "file": "playback.go", "old": "\t\tcase routeParams[key]:\n", "new": "" },
+    { "name": "model playback drops the route parameter", "file": "playback.go", "old": "found, err := bind(r, parameter...)", "new": "found, err := bind(r)" },
     { "name": "playback responses are cacheable", "file": "playback.go", "old": "WithHeader(\"Cache-Control\", playbackPrivate)", "new": "WithHeader(\"Cache-Control\", \"public\")" },
     { "name": "a local key of any length is served", "file": "playback.go", "old": "if resource.Kind == ResourceKey && served.ContentLength != 16 {", "new": "if false {" },
     { "name": "a disk key of any length is served", "file": "playback.go", "old": "if len(data) != 16 {", "new": "if false {" },

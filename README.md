@@ -11,7 +11,7 @@ The [documentation](https://protone.media/open-source-docs/laravel-ffmpeg) cover
 
 ## Installation
 
-Install Go 1.27 or later and matching FFmpeg and FFprobe releases, version 9.0 or later. The module requires Laravel Go 0.3. Add the beta to your application:
+Install Go 1.27 or later and matching FFmpeg and FFprobe releases, version 9.0 or later. The module works with Laravel Go 0.4 and 0.5. Add the beta to your application:
 
 ```sh
 go get github.com/protonemedia/laravel-go-ffmpeg@v0.1.0-beta.2
