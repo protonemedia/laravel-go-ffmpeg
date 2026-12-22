@@ -1,0 +1,76 @@
+name: Release
+
+on:
+    workflow_dispatch:
+        inputs:
+            version:
+                description: 'Version from CHANGELOG.md, such as 0.1.0-beta.3 (no leading v)'
+                required: true
+                type: string
+
+permissions: {}
+
+jobs:
+    release:
+        name: Release
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        if: github.repository == 'protonemedia/laravel-go-ffmpeg'
+
+        permissions:
+            actions: read
+            contents: write
+
+        env:
+            VERSION: ${{ inputs.version }}
+            MODULE: github.com/protonemedia/laravel-go-ffmpeg
+            GH_TOKEN: ${{ github.token }}
+
+        steps:
+            - name: Harden runner
+              uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+              with:
+                  egress-policy: audit
+
+            - name: Checkout code
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            # The CHANGELOG section and the README's install command land on main in a pull request first.
+            - name: Check version, branch, and CI
+              run: |
+                  fail() {
+                      echo "::error::$1"
+                      exit 1
+                  }
+
+                  [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail "Invalid version $VERSION, expected X.Y.Z or X.Y.Z-suffix without a leading v"
+                  [ "$GITHUB_REF" = refs/heads/main ] || fail "Releases must be cut from main, not $GITHUB_REF_NAME"
+                  awk -v heading="## $VERSION" '$0 == heading || index($0, heading " ") == 1 { found = 1 } END { exit !found }' CHANGELOG.md \
+                      || fail "CHANGELOG.md has no section for $VERSION"
+                  ! git ls-remote --tags --exit-code origin "refs/tags/v$VERSION" >/dev/null || fail "Tag v$VERSION already exists"
+
+                  # The proxy keeps every version it has served, even after its tag is deleted.
+                  known=$(curl -sS --fail --retry 3 "https://proxy.golang.org/$MODULE/@v/list") || fail "Could not read the versions on the Go module proxy"
+                  ! grep -qx "v$VERSION" <<<"$known" || fail "The Go module proxy already has v$VERSION"
+                  grep -qF "$MODULE@v$VERSION" README.md || fail "README.md doesn't install v$VERSION"
+
+                  runs=$(gh run list --commit "$GITHUB_SHA" --event push --json workflowName,status,conclusion)
+                  jq -r '.[] | "\(.workflowName): \(if .status == "completed" then .conclusion else .status end)"' <<<"$runs"
+                  jq -e 'length > 0 and all(.conclusion == "success")' <<<"$runs" >/dev/null \
+                      || fail "CI has not passed on ${GITHUB_SHA::7}, wait for it to finish or fix it first"
+
+            # Creating the release tags the exact commit the checks above ran on.
+            - name: Tag and create GitHub release
+              run: |
+                  awk -v heading="## $VERSION" '$0 == heading || index($0, heading " ") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md \
+                      | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+
+                  flags=(--target "$GITHUB_SHA" --title "FFmpeg for Laravel Go $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+                  [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+                  gh release create "v$VERSION" "${flags[@]}"
+
+            # Fetching the version makes the proxy cache it, so pkg.go.dev lists it within minutes.
+            - name: Request the version from the Go module proxy
+              run: curl -sS --fail --retry 5 --retry-all-errors --retry-delay 15 "https://proxy.golang.org/$MODULE/@v/v$VERSION.info"
