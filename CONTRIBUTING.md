@@ -58,7 +58,7 @@ go test -race ./...
 
 - **Document any change in behaviour** - Make sure the documentation and the `CHANGELOG.md` are kept up-to-date.
 
-- **Consider our release cycle** - We try to follow [SemVer v2.0.0](https://semver.org/). Randomly breaking public APIs is not an option. The module supports every Laravel Go 0.3 release, and CI tests the lowest and newest of them.
+- **Consider our release cycle** - We try to follow [SemVer v2.0.0](https://semver.org/). Randomly breaking public APIs is not an option. The module supports Laravel Go 0.4 and 0.5, and CI tests 0.4.0 and the newest release.
 
 - **One pull request per feature** - If you want to do more than one thing, send multiple pull requests.
 
