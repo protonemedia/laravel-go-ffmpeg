@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 0.1.0-beta.3 - 2026-12-22
+
 - Require Laravel Go 0.4 or later, and support Laravel Go 0.5.
 - Accept `model.FromRoute[Lesson]` in `ModelPlayback` on Laravel Go 0.4 and later. The route parameter is optional, as it is for `model.FromRoute`, so `ffmpeg.ModelPlayback(model.FromRoute[Lesson])` reads `{lesson}`. A custom loader takes `parameter ...string`.
 
