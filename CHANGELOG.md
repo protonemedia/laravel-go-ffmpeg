@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+## 0.1.0-beta.4 - 2026-12-27
+
+- Support Laravel Go 0.6 and 0.7. The module still accepts Laravel Go 0.4 and 0.5.
+
 ## 0.1.0-beta.3 - 2026-12-22
 
 - Require Laravel Go 0.4 or later, and support Laravel Go 0.5.
